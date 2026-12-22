@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ink Weather</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#f2f1ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<script>try{var t=localStorage.getItem("inkweather.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<style>
+:root{--paper:#f2f1ec;--ink:#151515;--faint:#6f6e69;--rule:#151515}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121212;--ink:#e9e8e2;--faint:#9a9993;--rule:#e9e8e2;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#121212;--ink:#e9e8e2;--faint:#9a9993;--rule:#e9e8e2;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{min-height:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--paper);color:var(--ink);font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;
+ padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+ display:flex;flex-direction:column;gap:20px;-webkit-tap-highlight-color:transparent}
+.mono,header,footer,.label,.row,button,.strip small{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;line-height:1.3}
+header{border-bottom:2px solid var(--rule);padding-bottom:10px}
+footer{border-top:2px solid var(--rule);padding-top:10px;color:var(--faint);flex-wrap:wrap}
+footer a{color:var(--faint)}
+a{color:var(--ink)}
+main{flex:1;display:flex;flex-direction:column;gap:24px;min-width:0}
+#v-weather{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;gap:16px}
+.hero{display:flex;flex-direction:column;justify-content:center;position:relative;isolation:isolate}
+.wbg{position:absolute;top:0;bottom:0;left:-20px;width:calc(100% + 40px);z-index:-1;pointer-events:none;opacity:.08;
+ -webkit-mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(to bottom,transparent,#000 22%,#000 78%,transparent)}
+.wbg .bs{fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.wbg .bf{fill:var(--ink)}
+.fc{display:flex;flex-direction:column;justify-content:center;gap:28px}
+.temp{font-size:clamp(5.5rem,min(30vw,20dvh),11rem);line-height:.9;font-weight:400;letter-spacing:-.04em;font-variant-numeric:lining-nums tabular-nums;margin:0}
+.temp sup{font-size:.28em;vertical-align:top;position:relative;top:.35em;margin-left:.06em;letter-spacing:0}
+.cond{font-size:clamp(1.3rem,5.5vw,2rem);margin:.5rem 0 0;font-style:italic}
+.row{display:flex;gap:8px 24px;flex-wrap:wrap;margin-top:1.1rem;font-size:clamp(16px,4.6vw,19px);font-weight:700;line-height:1.35}
+.row span{color:var(--faint);font-weight:600}
+.top{display:flex;align-items:center;justify-content:flex-start;gap:clamp(16px,6vw,32px)}
+.wx{flex:0 1 auto;width:clamp(88px,30vw,150px);height:auto;aspect-ratio:1;overflow:visible}
+.wx .i{fill:var(--ink)}
+.wx .f{fill:var(--faint)}
+.wx .s{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.wx .sf{fill:none;stroke:var(--faint);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.sun{font:500 13px/1.4 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin:0;display:flex;gap:6px 22px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.sun b{color:var(--ink);font-weight:500}
+.sun span{display:inline-flex;align-items:center;gap:7px}
+.sun svg{width:22px;height:22px;flex:none;fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.quote{margin:0;padding:0 0 2px}
+.quote p{font-size:clamp(1.05rem,4.4vw,1.25rem);font-style:italic;line-height:1.4;margin:0;max-width:34ch}
+.quote figcaption{font:500 12px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);margin-top:8px}
+.label{font-size:12px;color:var(--faint);margin:0 0 6px}
+.strip{display:flex;overflow-x:auto;border-top:2px solid var(--rule);border-bottom:2px solid var(--rule);scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.cell{flex:0 0 auto;min-width:54px;padding:10px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.days .cell{flex:1 1 0;min-width:0;padding:12px 4px}
+.cell small{font-size:11px;color:var(--faint)}
+.cell b{font-weight:400;font-size:1.15rem}
+.cell i{font-style:normal;color:var(--faint);font-size:.95rem}
+svg.ic{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.msg{font-size:1.15rem;line-height:1.5;max-width:34ch;margin:0}
+h2{font-weight:400;font-size:1.6rem;margin:0 0 .5rem}
+h3{font:600 12px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;margin:1.4rem 0 .35rem}
+.doc p,.doc li{font-size:1rem;line-height:1.55;max-width:62ch}
+.doc ul{padding-left:1.1rem;margin:.3rem 0}
+.doc .ph{background:none;border-bottom:1px dashed var(--ink)}
+button{font-size:13px;color:var(--paper);background:var(--ink);border:2px solid var(--ink);padding:.7em 1.1em;cursor:pointer;font-weight:600}
+button.ghost{background:none;color:var(--ink);padding:.35em .7em}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+input{font:inherit;font-size:1rem;color:var(--ink);background:var(--paper);border:2px solid var(--ink);padding:.6em .7em;width:100%;border-radius:0}
+.stack{display:flex;flex-direction:column;gap:12px;align-items:flex-start;max-width:34rem}
+.opt{border-top:2px solid var(--rule);padding-top:14px;width:100%}
+.opt p{margin:0 0 10px;font-size:1rem;line-height:1.5}
+.results{list-style:none;padding:0;margin:8px 0 0;width:100%}
+.results li{border-bottom:1px solid var(--faint)}
+.results button{width:100%;text-align:left;background:none;color:var(--ink);border:0;text-transform:none;letter-spacing:0;font-weight:400;font-family:inherit;font-size:1rem;padding:.7em .1em}
+.srow{display:flex;gap:8px;width:100%}
+.srow input{flex:1;min-width:0}
+</style>
+</head>
+<body>
+<header><span id="place">Ink Weather</span><button class="ghost" id="change" type="button">Place</button></header>
+
+<main id="v-weather" hidden>
+  <section class="hero" id="hero"></section>
+  <div class="fc">
+  <p class="sun" id="sun" hidden></p>
+  <figure class="quote" id="quote"></figure>
+  <section><p class="label">Next 12 hours</p><div class="strip" id="hours" tabindex="0" aria-label="Hourly forecast"></div></section>
+  <section><p class="label">Next 3 days</p><div class="strip days" id="days" aria-label="Daily forecast"></div></section>
+  </div>
+</main>
+
+<main id="v-place" hidden>
+  <h2>Where is the weather?</h2>
+  <div class="stack">
+    <div class="opt" id="opt-current">
+      <p>Use the location of this device. Your browser will ask for permission. Your coordinates are sent to Open-Meteo to get the forecast. They are not sent to me and not stored on a server.</p>
+      <button type="button" id="use-current">Use my location</button>
+    </div>
+    <div class="opt">
+      <p id="saved-line">Or choose one place. Search for a city:</p>
+      <div class="srow"><input id="q" type="search" placeholder="City name" autocomplete="off" aria-label="City name"><button type="button" id="search">Search</button></div>
+      <ul class="results" id="results"></ul>
+      <div id="saved-box" hidden><p style="margin-top:14px">Saved place: <strong id="saved-name"></strong></p><button type="button" class="ghost" id="use-saved">Show this place</button></div>
+    </div>
+    <button type="button" class="ghost" id="place-back">Back</button>
+  </div>
+</main>
+
+<main id="v-privacy" class="doc" hidden>
+  <h2>Privacy notice</h2>
+  <p>Ink Weather shows the current weather. It has no accounts, no cookies and no ads. Visits are counted with privacy-friendly statistics (see below).</p>
+  <h3>Controller</h3>
+  <p><span class="ph">[Your name, street, postcode, city, country, email]</span></p>
+  <h3>What happens to your data</h3>
+  <ul>
+    <li><strong>Hosting.</strong> This page is served by Vercel Inc. (USA). When you open it, the host's server logs record technical data such as your IP address, browser type and the time of the request. Legal basis: Art. 6(1)(f) GDPR, our interest in delivering and securing the page. Transfers to the USA rely on the safeguards the provider offers under Chapter V GDPR.</li>
+    <li><strong>Visit statistics.</strong> Vercel Web Analytics counts page views without cookies and without building a profile of you. As described by Vercel, it records the page visited, the referrer, country, browser, operating system and device type, and recognises repeat visits within one day with a short-lived value derived from the request. I use it only to see how many people use the app. Legal basis: Art. 6(1)(f) GDPR, my interest in knowing whether the app is used. You can object at any time (Art. 21 GDPR), and content blockers stop it.</li>
+    <li><strong>Forecast.</strong> Your browser sends coordinates, and your IP address, directly to Open-Meteo (OpenMeteo GmbH, Switzerland) to get the forecast. Open-Meteo states that it keeps server logs, which may contain coordinates, for 90 days and does not link IP addresses to identities. Switzerland has an EU adequacy decision.</li>
+    <li><strong>Current location.</strong> Only if you tap "Use my location" and allow it in your browser. Legal basis: your consent, Art. 6(1)(a) GDPR. You can withdraw it at any time by choosing a saved place, by changing the permission in your browser settings, or with "Delete my data" below. The coordinates go from your device to Open-Meteo and, to show the name of your town, to BigDataCloud (BigDataCloud Pty Ltd, Australia, reverse geocoding service) together with your IP address. Australia has no EU adequacy decision, so this transfer rests on your explicit consent (Art. 49(1)(a) GDPR) given when you tap "Use my location". If you choose a saved place instead, nothing is sent to BigDataCloud. I do not receive or store your coordinates.</li>
+    <li><strong>Place search.</strong> The city name you type is sent to Open-Meteo's geocoding service to find coordinates. Legal basis: Art. 6(1)(f) GDPR.</li>
+  </ul>
+  <h3>Stored on your device</h3>
+  <p>The app saves your choice (current location or one saved place), the saved place, whether alerts are on, the status they compare against, your last known position (used if your device cannot find its location, for example without a network connection), the last forecast and your light or dark theme choice in your browser's local storage, and keeps its own files in a cache so it can open offline. This is needed for the function you asked for (§ 25(2) no. 2 TDDDG), so there is no cookie banner. Nothing is saved on a server. Alerts are optional and need your permission in the browser. They are created on your device while the app is open, and nothing about them is sent to me or anyone else.</p>
+  <p><button type="button" id="wipe">Delete my data</button></p>
+  <h3>Your rights</h3>
+  <p>You have the right of access, rectification, erasure, restriction, data portability and objection (Art. 15 to 21 GDPR), and the right to withdraw consent (Art. 7(3) GDPR). You can complain to a data protection supervisory authority, for example the one in your federal state or country of residence. You are not required to provide any data; without a location the app cannot show a forecast. There is no automated decision-making or profiling.</p>
+  <h3>Weather data</h3>
+  <p>Weather data by <a href="https://open-meteo.com/" rel="noopener" target="_blank">Open-Meteo.com</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>. See their <a href="https://open-meteo.com/en/terms" rel="noopener" target="_blank">terms and privacy</a>.</p>
+  <p><button type="button" class="ghost" data-back>Back</button></p>
+</main>
+
+<main id="v-imprint" class="doc" hidden>
+  <h2>Imprint</h2>
+  <p>Information according to § 5 DDG:</p>
+  <p><span class="ph">[Your full name]</span><br><span class="ph">[Street and number, postcode, city, country]</span><br>Email: <span class="ph">[your email address]</span></p>
+  <p><button type="button" class="ghost" data-back>Back</button></p>
+</main>
+
+<footer><span id="updated">&nbsp;</span><span><button class="ghost" id="refresh" type="button">Refresh</button></span><span><a href="#privacy">Privacy</a> &middot; <a href="#imprint">Imprint</a> &middot; <button class="ghost" id="alerts" type="button">Alerts: off</button> &middot; <button class="ghost" id="theme" type="button">Theme: auto</button></span></footer>
+
+<script>window.va=window.va||function(){(window.vaq=window.vaq||[]).push(arguments)};</script>
+<script defer src="/_vercel/insights/script.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY="inkweather.v2";
+const CODES={0:"Clear",1:"Mostly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Rime fog",51:"Light drizzle",53:"Drizzle",55:"Heavy drizzle",56:"Freezing drizzle",57:"Freezing drizzle",61:"Light rain",63:"Rain",65:"Heavy rain",66:"Freezing rain",67:"Freezing rain",71:"Light snow",73:"Snow",75:"Heavy snow",77:"Snow grains",80:"Rain showers",81:"Rain showers",82:"Violent showers",85:"Snow showers",86:"Snow showers",95:"Thunderstorm",96:"Thunderstorm, hail",99:"Thunderstorm, hail"};
+const CLOUD="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z";
+const ICONS={
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+ part:'<circle cx="8" cy="8" r="3"/><path d="M8 2v1M2 8h1M3.8 3.8l.7.7M12.2 3.8l-.7.7"/><path d="M9 20h8a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 8 14a3 3 0 0 0 1 6z"/>',
+ cloud:'<path d="'+CLOUD+'"/>',
+ fog:'<path d="M4 8h16M4 12h16M7 16h10"/>',
+ rain:'<path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7z"/><path d="M9 17l-1 3M13 17l-1 3M17 17l-1 3"/>',
+ snow:'<path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7z"/><path d="M9 18h.01M13 18h.01M17 18h.01M11 21h.01M15 21h.01"/>',
+ storm:'<path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 7a3.5 3.5 0 0 0 1 7z"/><path d="M12 14l-2 4h3l-2 4"/>'
+};
+/* flat weather art, 100x100, two tones: ink and faint */
+const CL=(cls,y)=>'<g transform="translate(0,'+y+')"><circle class="'+cls+'" cx="36" cy="60" r="14"/><circle class="'+cls+'" cx="52" cy="46" r="20"/><circle class="'+cls+'" cx="72" cy="58" r="15"/><rect class="'+cls+'" x="36" y="58" width="36" height="16"/></g>';
+const WX={
+ sun:'<circle class="i" cx="50" cy="50" r="20"/><path class="s" d="M50 12v10M50 78v10M12 50h10M78 50h10M23 23l7 7M70 70l7 7M23 77l7-7M70 30l7-7"/>',
+ moon:'<mask id="mn"><rect width="100" height="100" fill="#fff"/><circle cx="66" cy="36" r="26" fill="#000"/></mask><circle class="i" cx="48" cy="54" r="32" mask="url(#mn)"/>',
+ part:'<circle class="f" cx="36" cy="36" r="17"/><path class="sf" d="M36 8v6M8 36h6M16 16l4 4M56 16l-4 4"/>'+CL("i",8),
+ cloud:CL("i",0),
+ fog:'<path class="s" d="M24 30h52M14 48h72M24 66h52M34 84h32"/>',
+ rain:CL("i",-12)+'<path class="s" d="M36 76l-5 12M52 76l-5 12M68 76l-5 12"/>',
+ storm:CL("i",-12)+'<path class="i" d="M56 62L38 82h11l-5 16 20-22H52z"/>',
+ snow:CL("i",-12)+'<circle class="i" cx="34" cy="78" r="4.5"/><circle class="i" cx="50" cy="88" r="4.5"/><circle class="i" cx="66" cy="78" r="4.5"/>',
+ freeze:'<path class="s" d="M14 50h72M32 19l36 62M32 81l36-62"/><circle class="i" cx="50" cy="50" r="8"/><circle class="f" cx="14" cy="50" r="5"/><circle class="f" cx="86" cy="50" r="5"/><circle class="f" cx="32" cy="19" r="5"/><circle class="f" cx="68" cy="81" r="5"/><circle class="f" cx="32" cy="81" r="5"/><circle class="f" cx="68" cy="19" r="5"/>',
+ wind:'<path class="s" d="M12 36h46a10 10 0 1 0-10-10"/><path class="s" d="M12 54h64a11 11 0 1 1-11 11"/><path class="sf" d="M12 72h28"/>'
+};
+function wxKind(d){
+  const c=d.code;
+  if(c>=95)return"storm";
+  if((c>=71&&c<=77)||c===85||c===86)return"snow";
+  if((c>=51&&c<=67)||(c>=80&&c<=82))return"rain";
+  if(c===45||c===48)return"fog";
+  if(d.temp<=0)return"freeze";
+  if(d.wind>=30)return"wind";
+  if(c<=1)return d.day===0?"moon":"sun";
+  return c===2?"part":"cloud";
+}
+/* faint flat texture behind the temperature, one per kind */
+const BGP=(w,h,inner,extra)=>'<pattern id="wp" width="'+w+'" height="'+h+'" patternUnits="userSpaceOnUse"'+(extra||'')+'>'+inner+'</pattern><rect width="100%" height="100%" fill="url(#wp)"/>';
+const RINGS='<g class="bs" style="stroke-width:1.5"><circle cx="78%" cy="50%" r="70"/><circle cx="78%" cy="50%" r="115"/><circle cx="78%" cy="50%" r="160"/><circle cx="78%" cy="50%" r="205"/></g>';
+const BG={
+ rain:BGP(26,40,'<path class="bs" d="M7 6v16"/>',' patternTransform="rotate(14)"'),
+ snow:BGP(44,44,'<circle class="bf" cx="8" cy="10" r="2.6"/><circle class="bf" cx="30" cy="26" r="2.6"/><circle class="bf" cx="14" cy="38" r="1.8"/><circle class="bf" cx="38" cy="6" r="1.8"/>'),
+ freeze:BGP(54,54,'<path class="bs" style="stroke-width:2" d="M27 18v18M19 22l16 10M19 32l16-10"/>'),
+ sun:RINGS,moon:RINGS,
+ wind:BGP(150,40,'<path class="bs" d="M0 10h84M46 30h104"/>'),
+ part:BGP(48,34,'<path class="bs" d="M0 26a24 24 0 0 1 48 0"/>'),
+ cloud:BGP(48,34,'<path class="bs" d="M0 26a24 24 0 0 1 48 0"/>'),
+ fog:BGP(20,14,'<path class="bs" style="stroke-width:1.5" d="M0 7h20"/>')
+};
+BG.storm=BG.rain;
+function wxBg(d){
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("class","wbg");s.setAttribute("aria-hidden","true");
+  s.innerHTML=BG[wxKind(d)]||"";return s;
+}
+function wxIcon(d){
+  const s=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  s.setAttribute("viewBox","0 0 100 100");s.setAttribute("class","wx");s.setAttribute("aria-hidden","true");
+  s.innerHTML=WX[wxKind(d)];return s;
+}
+function cat(c){if(c<=1)return"sun";if(c===2)return"part";if(c===3)return"cloud";if(c===45||c===48)return"fog";if((c>=71&&c<=77)||c===85||c===86)return"snow";if(c>=95)return"storm";return"rain"}
+function icon(c){const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("class","ic");s.setAttribute("role","img");s.setAttribute("aria-label",CODES[c]||"");s.innerHTML=ICONS[cat(c)];return s}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return{}}}
+function save(s){try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}}
+const hm=d=>new Date(d).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+let settings=load();
+
+/* daily quote: same quote all day, picked by the local calendar day */
+const QUOTES=[
+["The best way out is always through.","Robert Frost"],
+["We are what we repeatedly do. Excellence, then, is not an act, but a habit.","Will Durant"],
+["A journey of a thousand miles begins with a single step.","Lao Tzu"],
+["He who has a why to live can bear almost any how.","Friedrich Nietzsche"],
+["Do what you can, with what you have, where you are.","Theodore Roosevelt"],
+["The only way to do great work is to love what you do.","Steve Jobs"],
+["Fall seven times, stand up eight.","Japanese proverb"],
+["You miss 100 percent of the shots you never take.","Wayne Gretzky"],
+["Courage is not the absence of fear, but the triumph over it.","Nelson Mandela"],
+["Perseverance is not a long race; it is many short races one after the other.","Walter Elliot"],
+["Energy and persistence conquer all things.","Benjamin Franklin"],
+["Never give in, never, never, never.","Winston Churchill"],
+["Well done is better than well said.","Benjamin Franklin"],
+["Begin at once to live, and count each separate day as a separate life.","Seneca"],
+["Waste no more time arguing about what a good man should be. Be one.","Marcus Aurelius"],
+["What stands in the way becomes the way.","Marcus Aurelius"],
+["It is not because things are difficult that we do not dare; it is because we do not dare that they are difficult.","Seneca"],
+["A smooth sea never made a skilled sailor.","Proverb"],
+["Hope is the thing with feathers that perches in the soul.","Emily Dickinson"],
+["Genius is one percent inspiration and ninety-nine percent perspiration.","Thomas Edison"],
+["To live is the rarest thing in the world. Most people exist, that is all.","Oscar Wilde"],
+["Do the difficult things while they are easy and do the great things while they are small.","Lao Tzu"],
+["Great things are done by a series of small things brought together.","Vincent van Gogh"],
+["We must accept finite disappointment, but never lose infinite hope.","Martin Luther King Jr."],
+["Fortune favours the bold.","Latin proverb"],
+["Where there is a will, there is a way.","Proverb"],
+["Small deeds done are better than great deeds planned.","Peter Marshall"],
+["Start where you are. Use what you have. Do what you can.","Arthur Ashe"],
+["The best time to plant a tree was twenty years ago. The second best time is now.","Proverb"],
+["Slow and steady wins the race.","Aesop"],
+["Turn your face to the sun and the shadows fall behind you.","Maori proverb"]
+];
+function setQuote(){
+  const n=new Date();const day=Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+  const q=QUOTES[day%QUOTES.length];
+  const f=$("quote");f.replaceChildren(el("p",null,"\u201c"+q[0]+"\u201d"),el("figcaption",null,q[1]));
+}
+
+/* theme */
+const THEMES=["auto","light","dark"];
+function getTheme(){try{const t=localStorage.getItem("inkweather.theme");return THEMES.includes(t)?t:"auto"}catch(e){return"auto"}}
+function applyTheme(t){
+  const r=document.documentElement;
+  if(t==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",t);
+  $("theme").textContent="Theme: "+t;
+  const dark=t==="dark"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelector('meta[name="theme-color"]').setAttribute("content",dark?"#121212":"#f2f1ec");
+}
+$("theme").onclick=()=>{const n=THEMES[(THEMES.indexOf(getTheme())+1)%3];try{localStorage.setItem("inkweather.theme",n)}catch(e){}applyTheme(n)};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>applyTheme(getTheme()));
+applyTheme(getTheme());
+setQuote();
+
+/* views */
+const VIEWS=["weather","place","privacy","imprint"];
+let lastView="weather";
+function show(v){VIEWS.forEach(n=>$("v-"+n).hidden=n!==v);$("change").hidden=v!=="weather";$("refresh").hidden=v!=="weather";
+  if(v==="weather"||v==="place")lastView=v;window.scrollTo(0,0)}
+function route(){
+  const h=location.hash.slice(1);
+  if(h==="privacy"||h==="imprint")return show(h);
+  if(h==="place"||!settings.mode)return openPlace();
+  show("weather");
+}
+function openPlace(){
+  show("place");
+  const sv=settings.saved;$("saved-box").hidden=!sv;if(sv)$("saved-name").textContent=sv.name;
+  $("saved-line").textContent=sv?"Replace your saved place. Search for a city:":"Or choose one place. Search for a city:";
+}
+window.addEventListener("hashchange",route);
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>{location.hash=settings.mode?"":"place";if(!location.hash)route()});
+$("change").onclick=()=>{location.hash="place"};
+$("place-back").onclick=()=>{if(settings.mode){history.replaceState(null,"",location.pathname);route();refreshData()}};
+
+/* place choice */
+$("use-current").onclick=()=>{settings.mode="current";save(settings);history.replaceState(null,"",location.pathname);show("weather");refreshData(true)};
+$("use-saved").onclick=()=>{settings.mode="saved";save(settings);history.replaceState(null,"",location.pathname);show("weather");refreshData()};
+async function doSearch(){
+  const q=$("q").value.trim();const ul=$("results");ul.replaceChildren();if(q.length<2)return;
+  try{
+    const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name="+encodeURIComponent(q));
+    const j=await r.json();
+    if(!j.results||!j.results.length){ul.append(el("li",null,"No match found."));ul.firstChild.style.padding=".7em .1em";return}
+    j.results.forEach(p=>{
+      const li=document.createElement("li");const b=el("button",null,[p.name,p.admin1,p.country].filter(Boolean).join(", "));
+      b.type="button";
+      b.onclick=()=>{settings.saved={name:[p.name,p.country_code].filter(Boolean).join(", "),lat:p.latitude,lon:p.longitude};settings.mode="saved";save(settings);history.replaceState(null,"",location.pathname);show("weather");refreshData()};
+      li.append(b);ul.append(li)});
+  }catch(e){const li=el("li",null,"Search failed. Check your connection.");li.style.padding=".7em .1em";ul.append(li)}
+}
+$("search").onclick=doSearch;
+$("q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();doSearch()}});
+
+/* weather */
+const SUNP={up:'<path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 4v6M9 7l3-3 3 3M4.6 12.6l1.4 1.4M19.4 12.6L18 14"/>',down:'<path d="M3 19h18M7 19a5 5 0 0 1 10 0M12 4v6M9 7l3 3 3-3M4.6 12.6l1.4 1.4M19.4 12.6L18 14"/>'};
+function render(d){
+  $("place").textContent=d.label;
+  const hero=$("hero");hero.replaceChildren();
+  const t=el("h1","temp",String(Math.round(d.temp)));t.append(el("sup",null,"°C"));
+  const r=el("div","row");
+  [["Feels",Math.round(d.feels)+"°"],["Wind",Math.round(d.wind)+" km/h"],["Humidity",d.hum+"%"]].forEach(([k,v])=>{const e=el("div");e.append(el("span",null,k+" "),v);r.append(e)});
+  const top=el("div","top");top.append(t,wxIcon(d));
+  hero.append(wxBg(d),top,el("p","cond",CODES[d.code]||""),r);
+  const su=$("sun");su.replaceChildren();su.hidden=!d.sun;
+  if(d.sun){[["Sunrise",d.sun.rise,SUNP.up],["Sunset",d.sun.set,SUNP.down]].forEach(([k,v,pth])=>{
+    const e=el("span");const g=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    g.setAttribute("viewBox","0 0 24 24");g.setAttribute("aria-hidden","true");g.innerHTML=pth;
+    e.append(g,k+" ",el("b",null,v));su.append(e)})}
+  const hs=$("hours");hs.replaceChildren();
+  d.hours.forEach(h=>{const c=el("div","cell");c.append(el("small",null,h.t.slice(11,13)+":00"),icon(h.c),el("b",null,Math.round(h.temp)+"°"));hs.append(c)});
+  const ds=$("days");ds.replaceChildren();
+  d.days.forEach(x=>{const c=el("div","cell");
+    c.append(el("small",null,new Date(x.t+"T12:00").toLocaleDateString("en-GB",{weekday:"short"})),icon(x.c));
+    const b=el("b",null,Math.round(x.hi)+"°");b.append(el("i",null," / "+Math.round(x.lo)+"°"));c.append(b);ds.append(c)});
+  $("updated").textContent="Updated "+hm(d.at)+(d.approx?" \u00b7 last known location":"");
+}
+function msg(text,withPlace){
+  const h=$("hero");h.replaceChildren(el("p","msg",text));
+  if(withPlace){const b=el("button",null,"Choose a place");b.type="button";b.style.marginTop="14px";b.onclick=()=>{location.hash="place"};h.append(b)}
+  $("hours").replaceChildren();$("days").replaceChildren();
+}
+function getPos(){return new Promise((res,rej)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(res,rej,{timeout:15000,maximumAge:600000}):rej({code:0}))}
+async function fetchWeather(lat,lon){
+  const u="https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
+   "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"+
+   "&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_days=4&timezone=auto";
+  const j=await (await fetch(u)).json();
+  if(!j.current)throw new Error("bad response");
+  const c=j.current;const now=c.time.slice(0,13)+":00";
+  let i=j.hourly.time.indexOf(now);if(i<0)i=0;
+  const hours=[];for(let k=i+1;k<=i+12&&k<j.hourly.time.length;k++)hours.push({t:j.hourly.time[k],temp:j.hourly.temperature_2m[k],c:j.hourly.weather_code[k]});
+  const days=[];for(let k=1;k<=3&&k<j.daily.time.length;k++)days.push({t:j.daily.time[k],c:j.daily.weather_code[k],hi:j.daily.temperature_2m_max[k],lo:j.daily.temperature_2m_min[k]});
+  return{temp:c.temperature_2m,feels:c.apparent_temperature,hum:c.relative_humidity_2m,code:c.weather_code,wind:c.wind_speed_10m,day:c.is_day,hours,days,sun:(j.daily.sunrise&&j.daily.sunrise[0]&&j.daily.sunset&&j.daily.sunset[0])?{rise:j.daily.sunrise[0].slice(11,16),set:j.daily.sunset[0].slice(11,16)}:null,at:Date.now()};
+}
+async function placeName(lat,lon){
+  try{
+    const c=new AbortController();const t=setTimeout(()=>c.abort(),5000);
+    const r=await fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?localityLanguage=en&latitude="+lat+"&longitude="+lon,{signal:c.signal});
+    clearTimeout(t);const j=await r.json();
+    return j.city||j.locality||j.principalSubdivision||"";
+  }catch(e){return""}
+}
+
+/* local alerts: no server push; checked whenever fresh data arrives while the app is open */
+const KL={storm:"Thunderstorm",snow:"Snow",rain:"Rain",fog:"Fog",freeze:"Freezing",wind:"Windy",sun:"Sunny",part:"Partly cloudy",cloud:"Cloudy"};
+const normKind=k=>k==="moon"?"sun":k;
+function soonOf(d){for(const h of d.hours){const c=cat(h.c);if(c==="rain"||c==="snow"||c==="storm")return{type:c,at:h.t.slice(11,16)}}return null}
+async function notify(title,body){try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(title,{body,tag:"inkweather",renotify:true})}catch(e){}}
+function alertsOn(){return settings.alerts===true&&"Notification" in window&&Notification.permission==="granted"}
+function updAlerts(){
+  const b=$("alerts");
+  if(!("Notification" in window)||!navigator.serviceWorker){b.textContent="Alerts: n/a";return}
+  b.textContent=Notification.permission==="denied"?"Alerts: blocked":"Alerts: "+(alertsOn()?"on":"off");
+}
+function baseOf(d){const so=soonOf(d);return{kind:normKind(wxKind(d)),temp:Math.round(d.temp),soon:so?so.type:""}}
+function checkAlerts(d){
+  if(!alertsOn())return;
+  const n=baseOf(d),b=settings.alertBase,lines=[];
+  if(b){
+    if(n.kind!==b.kind)lines.push("Now: "+KL[n.kind]);
+    if(n.soon&&n.soon!==b.soon&&n.soon!==n.kind)lines.push(KL[n.soon]+" expected around "+soonOf(d).at);
+    if(Math.abs(n.temp-b.temp)>=2){lines.push("Temperature "+b.temp+"\u00b0 to "+n.temp+"\u00b0");b.temp=n.temp}
+  }
+  settings.alertBase={kind:n.kind,temp:b&&Math.abs(n.temp-b.temp)<2?b.temp:n.temp,soon:n.soon};save(settings);
+  if(lines.length)notify("Ink Weather \u00b7 "+d.label,lines.join(". "));
+}
+$("alerts").onclick=async()=>{
+  if(!("Notification" in window)||!navigator.serviceWorker)return;
+  if(settings.alerts){settings.alerts=false;save(settings);updAlerts();return}
+  let p;try{p=await Notification.requestPermission()}catch(e){p="denied"}
+  if(p==="granted"){
+    settings.alerts=true;const d=settings.last;settings.alertBase=d?baseOf(d):null;save(settings);
+    notify("Alerts are on",d?KL[normKind(wxKind(d))]+", "+Math.round(d.temp)+"\u00b0. You will be told when this changes while the app is open.":"You will be told when the weather changes while the app is open.");
+  }
+  updAlerts();
+};
+updAlerts();
+let busy=false;
+async function refreshData(){
+  if(busy||!settings.mode)return;busy=true;
+  const cached=settings.last&&settings.last.mode===settings.mode?settings.last:null;
+  if(cached)render(cached);else{$("place").textContent="Ink Weather";msg("Loading…")}
+  try{
+    let lat,lon,label,approx=false;
+    if(settings.mode==="current"){
+      try{const p=await getPos();lat=p.coords.latitude;lon=p.coords.longitude;label="";settings.pos={lat,lon}}
+      catch(err){
+        if(err&&err.code===1)throw err;
+        if(!settings.pos)throw err;
+        lat=settings.pos.lat;lon=settings.pos.lon;label=settings.pos.name||"Last known location";approx=true;
+      }
+    }
+    else{if(!settings.saved){busy=false;return openPlace()}lat=settings.saved.lat;lon=settings.saved.lon;label=settings.saved.name}
+    const [d,nm]=await Promise.all([fetchWeather(lat,lon),settings.mode==="current"?placeName(lat,lon):Promise.resolve("")]);d.label=nm||label||"Current location";d.mode=settings.mode;d.approx=approx;
+    if(settings.mode==="current"&&nm&&!approx)settings.pos.name=nm;
+    settings.last=d;save(settings);render(d);checkAlerts(d);
+  }catch(e){
+    if(e&&e.code===1)msg("Location access is blocked. Allow it in your browser settings, or choose a place instead.",true);
+    else if(e&&(e.code===2||e.code===3||e.code===0))msg("Your device could not find its location. Try again, or choose a place instead.",true);
+    else if(!cached)msg("Could not load the weather. Check your connection and refresh.",true);
+  }
+  busy=false;
+}
+$("refresh").onclick=()=>refreshData();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setQuote();if(!document.hidden&&$("v-weather").hidden===false)refreshData()});
+setInterval(()=>{if(!document.hidden&&$("v-weather").hidden===false)refreshData()},600000);
+
+/* delete data */
+$("wipe").onclick=async()=>{
+  try{localStorage.removeItem(KEY);localStorage.removeItem("inkweather");localStorage.removeItem("inkweather.theme")}catch(e){}
+  applyTheme("auto");
+  settings={};updAlerts();
+  try{if("caches" in window){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}}catch(e){}
+  try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}}catch(e){}
+  $("place").textContent="Ink Weather";location.hash="place";route();
+};
+
+/* quiet update check: runs a few seconds after opening, never reloads the page */
+if("serviceWorker" in navigator)window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("sw.js").then(reg=>{setTimeout(()=>{reg.update().catch(()=>{})},3000)}).catch(()=>{});
+});
+route();
+if(settings.mode&&!/privacy|imprint|place/.test(location.hash))refreshData();
+</script>
+</body>
+</html>
